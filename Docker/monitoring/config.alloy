@@ -4,6 +4,9 @@ loki.source.file "nginx" {
     job      = "nginx",
   }]
   forward_to = [loki.write.local.receiver]
+  file_match {
+    enabled = true
+  }
 }
 
 loki.write "local" {
