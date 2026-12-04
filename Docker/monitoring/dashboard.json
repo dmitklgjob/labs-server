@@ -159,6 +159,53 @@
       ]
     },
     {
+      "id": 7,
+      "title": "PostgreSQL · топ-10 SQL по суммарному времени",
+      "description": "Сумма времени выполнения всех вызовов каждого запроса за период накопления pg_stat_statements.",
+      "type": "barchart",
+      "datasource": {
+        "type": "postgres",
+        "uid": "site-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "site-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT regexp_replace(query, '[[:space:]]+', ' ', 'g') AS \"SQL\",\n       total_exec_time AS \"Суммарное время\"\nFROM public.pg_stat_statements\nWHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())\n  AND userid <> (SELECT oid FROM pg_roles WHERE rolname = current_user)\nORDER BY total_exec_time DESC\nLIMIT 10"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "SQL",
+        "orientation": "horizontal",
+        "xTickLabelMaxLength": 85,
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
       "id": 6,
       "title": "PostgreSQL · запросы по суммарному времени",
       "type": "table",
@@ -168,7 +215,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 35,
         "w": 24,
         "h": 9
       },
