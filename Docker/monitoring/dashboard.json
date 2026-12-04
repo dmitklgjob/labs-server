@@ -131,6 +131,50 @@
       ]
     },
     {
+      "id": 8,
+      "title": "PostgreSQL · SQL-запросов за минуту",
+      "description": "Оценка числа выполнений SQL за предыдущую минуту по счётчикам pg_stat_statements. История доступна с момента включения сбора.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "site-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "site-prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(pg_stat_statements_calls_total[1m]))",
+          "interval": "1m",
+          "legendFormat": "SQL-запросы",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 0,
+            "barAlignment": -1
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 5,
       "title": "PostgreSQL · выполняемые запросы",
       "type": "table",
@@ -140,7 +184,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 24,
         "w": 24,
         "h": 8
       },
@@ -169,7 +213,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 24,
         "h": 11
       },
@@ -215,7 +259,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 43,
         "w": 24,
         "h": 9
       },

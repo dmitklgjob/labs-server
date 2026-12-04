@@ -14,3 +14,33 @@ loki.write "local" {
     url = "http://loki:3100/loki/api/v1/push"
   }
 }
+
+prometheus.exporter.postgres "site" {
+  data_source_names  = ["postgresql://grafana_monitor@postgres:5432/" + sys.env("PGDATABASE") + "?sslmode=disable"]
+  enabled_collectors = ["stat_statements"]
+  stat_statements {
+    exclude_users = ["grafana_monitor"]
+    limit         = 5000
+  }
+}
+
+prometheus.scrape "site_postgres" {
+  targets         = prometheus.exporter.postgres.site.targets
+  scrape_interval = "10s"
+  forward_to      = [prometheus.relabel.postgres_calls.receiver]
+}
+
+prometheus.relabel "postgres_calls" {
+  forward_to = [prometheus.remote_write.local.receiver]
+  rule {
+    source_labels = ["__name__", "datname"]
+    regex         = "pg_stat_statements_calls_total;" + sys.env("PGDATABASE")
+    action        = "keep"
+  }
+}
+
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

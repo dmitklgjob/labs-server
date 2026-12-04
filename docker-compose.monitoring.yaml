@@ -34,13 +34,29 @@ services:
     image: grafana/alloy:v1.22.0
     restart: unless-stopped
     command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      PGDATABASE: ${POSTGRES_DB:-app}
+      PGPASSWORD: ${GRAFANA_POSTGRES_PASSWORD:?Set GRAFANA_POSTGRES_PASSWORD in .env}
     volumes:
       - ./Docker/monitoring/config.alloy:/etc/alloy/config.alloy:ro
       - monitoring-nginx:/var/log/nginx-monitoring:ro
       - alloy-data:/var/lib/alloy
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/monitoring.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./Docker/monitoring/prometheus.yaml:/etc/prometheus/monitoring.yaml:ro
+      - prometheus-data:/prometheus
 
 volumes:
   monitoring-nginx:
   grafana-data:
   loki-data:
   alloy-data:
+  prometheus-data:
