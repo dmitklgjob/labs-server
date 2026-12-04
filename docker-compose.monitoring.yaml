@@ -1,0 +1,46 @@
+services:
+  nginx:
+    volumes:
+      - ./Docker/monitoring/nginx.conf:/etc/nginx/conf.d/00-monitoring.conf:ro
+      - monitoring-nginx:/var/log/nginx-monitoring
+
+  postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_BIND_IP:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GRAFANA_POSTGRES_PASSWORD: ${GRAFANA_POSTGRES_PASSWORD:?Set GRAFANA_POSTGRES_PASSWORD in .env}
+      GRAFANA_POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./Docker/monitoring/grafana:/etc/grafana/provisioning:ro
+      - ./Docker/monitoring/dashboard.json:/var/lib/grafana/dashboards/site.json:ro
+
+  loki:
+    image: grafana/loki:3.7.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/monitoring.yaml"]
+    volumes:
+      - ./Docker/monitoring/loki.yaml:/etc/loki/monitoring.yaml:ro
+      - loki-data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./Docker/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - monitoring-nginx:/var/log/nginx-monitoring:ro
+      - alloy-data:/var/lib/alloy
+
+volumes:
+  monitoring-nginx:
+  grafana-data:
+  loki-data:
+  alloy-data:

@@ -119,14 +119,14 @@ docker compose ps
 
 При первом старте PostgreSQL 17 создаст базу в томе `postgres17_data`. `make init` установит зависимости PHP, создаст ключи OAuth, применит миграции, зарегистрирует клиент Vue и создаст администратора. Сохраните пароль из вывода команды и проверьте вход через браузер.
 
-Nginx доступен на всех интерфейсах на порту `8888`, PostgreSQL — на заданном LAN IP на порту `5432`. Symfony подключается к базе по имени `postgres`. Если меняется адрес сайта, обновите redirect URI существующего OAuth-клиента `frontend`.
+Nginx доступен на всех интерфейсах на порту `80`, PostgreSQL — на заданном LAN IP на порту `5432`. Symfony подключается к базе по имени `postgres`. Если меняется адрес сайта, обновите redirect URI существующего OAuth-клиента `frontend`.
 
 Файлы лабораторных хранятся в `~/www/backend/storage/labs`. Дамп PostgreSQL содержит записи каталога, а сами файлы нужно перенести отдельно или загрузить архивы через интерфейс. Если в Symfony изменён `LABS_DIR`, укажите соответствующий абсолютный путь на хосте в `LABS_STORAGE_DIR` в файле Compose `.env`.
 
 Для проверки через `localhost` выполните на компьютере с браузером и оставьте команду запущенной:
 
 ```sh
-ssh -N -L 127.0.0.1:8888:127.0.0.1:8888 admin_server@192.168.1.10
+ssh -N -L 127.0.0.1:8888:127.0.0.1:80 admin_server@192.168.1.10
 ```
 
 Подставьте пользователя и IP сервера, затем откройте `http://localhost:8888`. Если клиент OAuth уже создан, добавьте адрес туннеля из каталога `~/www/server` на сервере:
@@ -149,36 +149,50 @@ Compose подключит новый том `postgres17_data`. Старый т�
 После восстановления дампа в работающем развёртывании добавьте callback текущего сайта. Цель создаст клиента `frontend`, если его нет, или добавит адрес к существующему списку:
 
 ```sh
-make restore-oauth-redirect OAUTH_REDIRECT_URI=https://192.168.1.251:8888/callback
+make restore-oauth-redirect OAUTH_REDIRECT_URI=https://physics.local/callback
 ```
 
 ## Включить HTTPS в локальной сети
 
-Используйте фактический IP сервера вместо `192.168.1.251`. В каталоге `~/www/server` создайте сертификат:
+Добавьте в локальный DNS или в файл hosts **на каждом клиентском компьютере**
+запись `192.168.1.251 physics.local`. На Linux и macOS это `/etc/hosts`,
+на Windows — `C:\Windows\System32\drivers\etc\hosts`. На сервере из
+`~/www/server` выпустите сертификат с именем и IP:
 
 ```sh
-sh Docker/nginx/create-lan-cert.sh 192.168.1.251
+sh Docker/nginx/create-lan-cert.sh 192.168.1.251 physics.local
 ```
 
-В `~/www/server/.env` добавьте строку `COMPOSE_FILE=docker-compose.yaml:docker-compose.https.yaml`. В `~/www/backend/.env.local` задайте `DEFAULT_URI=https://192.168.1.251:8888`. Если клиент OAuth уже создан, добавьте новый адрес и переключите Nginx:
+Скрипт использует существующий локальный центр сертификации. В серверном
+`.env` включите `docker-compose.https.yaml` сразу после `docker-compose.yaml`
+в `COMPOSE_FILE`. В `~/www/backend/.env.local` задайте
+`DEFAULT_URI=https://physics.local`. При переходе существующего сайта выполните:
 
 ```sh
-cd ~/www/server
-make restore-oauth-redirect OAUTH_REDIRECT_URI=https://192.168.1.251:8888/callback
+cd "$HOME/www/server"
+make restore-oauth-redirect OAUTH_REDIRECT_URI=https://physics.local/callback &&
 docker compose up -d --no-deps nginx
 ```
 
-При первой установке вместо обновления существующего OAuth-клиента передайте `OAUTH_REDIRECT_URI=https://192.168.1.251:8888/callback` в `make init`.
+При первой установке передайте тот же `OAUTH_REDIRECT_URI` в `make init`.
+Импортируйте `~/www/server/tls/ca.crt` в доверенные центры сертификации на
+клиентских компьютерах. Зайдите на `http://physics.local`: порт 80 перенаправит
+браузер на `https://physics.local` через порт 443. Вход и Web Crypto работают
+после того, как браузер доверяет сертификату. Закрытые ключи остаются на сервере.
 
-Скопируйте только `~/www/server/tls/ca.crt` на каждый компьютер с браузером и импортируйте в доверенные центры сертификации. В Firefox это **Настройки → Приватность и защита → Сертификаты → Просмотр сертификатов → Центры сертификации**. После импорта откройте `https://192.168.1.251:8888`. Закрытые ключи остаются на сервере, а каталог `tls/` исключён из Git.
+Если публичное зеркало ходит на `https://192.168.1.251:8888`, при переключении
+обновите его origin на `https://192.168.1.251` (порт 443). Сертификат включает
+этот IP. Публичный OAuth callback остаётся
+`https://labs.physics.netcraze.pro/callback`.
 
-Сертификат сайта действует год. Для продления повторите команду генерации с тем же IP и выполните `docker compose exec nginx nginx -s reload`. Скрипт использует существующий центр сертификации.
+Сертификат действует год. Для продления повторите команду с IP и именем, затем
+выполните `docker compose exec nginx nginx -s reload`.
 
 ## Запустить Cloudflare Tunnel
 
 Добавьте `TUNNEL_TOKEN` в `~/www/server/.env`. Затем из каталога `~/www/server` выполните `make tunnel`. Контейнер подключится к Cloudflare по HTTP/2 и будет работать в текущем терминале. Для остановки нажмите Ctrl+C.
 
-Для HTTPS с локальным сертификатом задайте в маршруте Cloudflare адрес `https://192.168.1.251:8888` и **CA Pool** `/etc/cloudflared/labs-ca.crt`. Makefile подключает туда публичный сертификат `tls/ca.crt`, если он есть. Дайте контейнеру доступ на чтение этого файла командой `chmod a+r tls/ca.crt`. Проверка TLS остаётся включённой.
+Для HTTPS с локальным сертификатом задайте в маршруте Cloudflare адрес `https://192.168.1.251` и **CA Pool** `/etc/cloudflared/labs-ca.crt`. Makefile подключает туда публичный сертификат `tls/ca.crt`, если он есть. Дайте контейнеру доступ на чтение этого файла командой `chmod a+r tls/ca.crt`. Проверка TLS остаётся включённой.
 
 ## Последующие обновления
 
@@ -198,3 +212,73 @@ make up && make composer-install && make migrations && docker compose restart ph
 ```
 
 Файлы `.env` для Compose и `.env.local` для Symfony, ключи OAuth и данные PostgreSQL остаются на сервере. Для остановки используйте `make stop`. Для диагностики используйте `docker compose ps` и `docker compose logs --tail=80`.
+
+## Мониторинг сайта
+
+Для Grafana, Loki и Alloy добавьте `docker-compose.monitoring.yaml` в конец
+`COMPOSE_FILE` в серверном `.env`. Для установки с HTTPS используйте:
+
+```dotenv
+COMPOSE_FILE=docker-compose.yaml:docker-compose.https.yaml:docker-compose.monitoring.yaml
+GRAFANA_BIND_IP=192.168.1.251
+GRAFANA_PORT=3000
+GRAFANA_ADMIN_PASSWORD=<пароль администратора Grafana>
+GRAFANA_POSTGRES_PASSWORD=<отдельный пароль пользователя grafana_monitor>
+```
+
+Укажите IP интерфейса локальной сети. Grafana использует HTTP на порту 3000.
+Используйте доверенную локальную сеть и не включайте этот порт в публикацию
+зеркала. Если нужен только SSH-туннель, оставьте `GRAFANA_BIND_IP=127.0.0.1`.
+Оба пароля удобно сгенерировать отдельно командой `openssl rand -hex 24`.
+
+Первое включение пересоздаст контейнеры PostgreSQL и Nginx. Запланируйте
+короткий перерыв. PostgreSQL загрузит `pg_stat_statements` на существующем томе.
+
+```sh
+cd "$HOME/www/server"
+docker compose up -d --wait postgres &&
+docker compose exec postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+В открывшемся `psql` выполните:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
+SELECT 'CREATE ROLE grafana_monitor LOGIN'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana_monitor')
+\gexec
+GRANT pg_read_all_stats TO grafana_monitor;
+ALTER ROLE grafana_monitor SET default_transaction_read_only = on;
+\password grafana_monitor
+\q
+```
+
+При запросе пароля введите значение из `GRAFANA_POSTGRES_PASSWORD`. Этой
+учётной записи достаточно роли `pg_read_all_stats`; выдавать ей доступ к
+таблицам приложения не требуется.
+
+```sh
+docker compose up -d --wait
+docker compose ps
+```
+
+Откройте `http://192.168.1.251:3000` и войдите как `admin` с паролем
+`GRAFANA_ADMIN_PASSWORD`. В разделе **Dashboards** откройте
+**Лабораторные · мониторинг сайта**. Живая лента доступна в **Explore → Loki → Live**
+с запросом `{job="nginx"}`. Статистика SQL накапливается после включения
+расширения, а панель текущих запросов показывает снимки с интервалом 5 секунд.
+Тайминг PHP-FPM включает ожидание PostgreSQL и другие задержки приложения.
+
+Loki хранит логи семь дней. Nginx также пишет исходный JSON-журнал в общий том,
+из которого его читает Alloy. Для ротации этого файла запустите в каталоге
+сервера следующую команду. Она сохраняет один предыдущий файл.
+
+```sh
+docker compose exec -T nginx sh -ec '
+  cd /var/log/nginx-monitoring
+  if test -f access.log; then
+    mv -f access.log access.log.1
+    nginx -s reopen
+  fi
+'
+```
